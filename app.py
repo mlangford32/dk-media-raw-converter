@@ -4,13 +4,26 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-from fastapi import FastAPI, File, Header, HTTPException, UploadFile
-from fastapi.responses import Response
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.responses import PlainTextResponse, Response
 from PIL import Image, ImageOps
 
 app = FastAPI(title="DK Private RAW Preview Converter", docs_url=None, redoc_url=None, openapi_url=None)
 MAX_BYTES = 120 * 1024 * 1024
 ALLOWED = {".arw", ".cr2", ".cr3", ".nef", ".dng", ".raf", ".rw2", ".orf"}
+
+
+@app.middleware("http")
+async def no_index(request: Request, call_next):
+    # Private API: tell search engines never to index any response.
+    response = await call_next(request)
+    response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
+    return response
+
+
+@app.get("/robots.txt", response_class=PlainTextResponse, include_in_schema=False)
+def robots():
+    return "User-agent: *\nDisallow: /\n"
 
 @app.get("/health")
 def health():
